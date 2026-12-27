@@ -108,10 +108,16 @@ type MermaidState = typeof globalThis & {
 
     try {
       const pele = await loadPele();
+      // Some skins unwrap the article while Pele loads. Keep the pre-highlight sources.
+      const currentArticle = article.isConnected
+        ? article
+        : getTistoryArticle();
+      if (!currentArticle) return;
+
       const { theme } = getMermaidConfig();
 
       for (const { element, source } of targets) {
-        if (!article.contains(element) || !element.isConnected) continue;
+        if (!currentArticle.contains(element) || !element.isConnected) continue;
 
         const container = document.createElement("div");
         container.className = "rp-mermaid";
