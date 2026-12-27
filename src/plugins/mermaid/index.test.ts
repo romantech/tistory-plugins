@@ -1,4 +1,9 @@
-import { appendPluginScript, renderArticle, setBodyHtml } from "@test/dom";
+import {
+  appendPluginScript,
+  getRequiredElement,
+  renderArticle,
+  setBodyHtml,
+} from "@test/dom";
 import { createPluginLoader, loadPlugin } from "@test/load-plugin";
 import { waitFor } from "@testing-library/dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -243,6 +248,43 @@ describe("mermaid plugin", () => {
       "data-mermaid-state",
     );
     expect(document.querySelector('script[src*="pele@"]')).toBeNull();
+  });
+
+  it("renders the original sources when the skin unwraps the article while Pele loads", async () => {
+    vi.stubGlobal("pele", undefined);
+    const article = renderArticle(`
+      <div class="tt_article_useless_p_margin contents_style">
+        <pre class="mermaid"><code>flowchart TD\nA --&gt; B</code></pre>
+        <pre class="mermaid"><code>flowchart TD\nC --&gt; D</code></pre>
+        <pre class="mermaid" id="moved">flowchart TD\nE --&gt; F</pre>
+      </div>
+    `);
+    await loadMermaid();
+
+    const wrapper = getRequiredElement(article, ".contents_style", HTMLElement);
+    wrapper.replaceWith(...wrapper.childNodes);
+    const moved = getRequiredElement(article, "#moved", HTMLElement);
+    article.after(moved);
+    for (const code of article.querySelectorAll("code")) {
+      code.innerHTML = "<table><tr><td>highlighted</td></tr></table>";
+    }
+    await loadMermaid();
+    vi.stubGlobal("pele", { mount });
+    getRequiredElement(
+      document,
+      'script[src*="pele@"]',
+      HTMLScriptElement,
+    ).dispatchEvent(new Event("load"));
+
+    await waitFor(() => expect(mount).toHaveBeenCalledTimes(2));
+    expect(mount.mock.calls.map(([, source]) => source)).toEqual([
+      "flowchart TD\nA --> B",
+      "flowchart TD\nC --> D",
+    ]);
+    expect(article.querySelectorAll(".rp-mermaid > svg")).toHaveLength(2);
+    expect(article.querySelector("pre")).toBeNull();
+    expect(moved).toBeInTheDocument();
+    expect(moved).not.toHaveAttribute("data-mermaid-state");
   });
 
   it("does not render targets removed during loading", async () => {
