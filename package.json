@@ -1,7 +1,7 @@
 {
   "name": "tistory-plugins",
   "description": "Tistory blog plugins distributed via jsDelivr CDN",
-  "version": "0.1.97",
+  "version": "0.1.98",
   "private": true,
   "license": "MIT",
   "repository": {
